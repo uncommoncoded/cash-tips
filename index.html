@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cash Tip Log</title>
+<style>
+  :root {
+    --bg: #eef2ee; --card: #ffffff; --ink: #1c2b24; --muted: #56655d;
+    --line: #8a988f; --accent: #1f6b4a; --accent-ink: #ffffff;
+    --bad: #a3261b; --bad-bg: #fdecea; --ok-bg: #e2f3e9;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131a16; --card: #1c2520; --ink: #e9f0eb; --muted: #a5b5ab;
+      --line: #6b7b72; --accent: #7fd1a8; --accent-ink: #0d1f16;
+      --bad: #ffb0a6; --bad-bg: #3b1d1a; --ok-bg: #1a3628;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--ink);
+    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 460px; margin: 0 auto; }
+  h1 { font-size: 1.75rem; line-height: 1.15; margin: 0 0 16px; letter-spacing: -0.02em; }
+  form { background: var(--card); border-radius: 14px; padding: 22px 20px; display: grid; gap: 18px; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  label, legend { display: block; font-weight: 600; font-size: 0.95rem; margin: 0 0 6px; padding: 0; }
+  .opt { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], textarea {
+    width: 100%; font: inherit; color: inherit; background: transparent;
+    border: 1.5px solid var(--line); border-radius: 9px; padding: 12px;
+  }
+  textarea { resize: vertical; min-height: 76px; }
+  #amount { font-size: 1.7rem; font-weight: 650; font-variant-numeric: tabular-nums; padding-left: 34px; }
+  .money { position: relative; }
+  .money span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 1.4rem; color: var(--muted); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg label {
+    margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 50px; border: 1.5px solid var(--line); border-radius: 9px; cursor: pointer;
+  }
+  .seg input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+  .seg label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  [aria-invalid=true] { border-color: var(--bad) !important; }
+  .err { color: var(--bad); font-size: 0.9rem; margin: 6px 0 0; }
+  .err:empty { display: none; }
+  button {
+    font: inherit; font-weight: 650; min-height: 54px; border: 0; border-radius: 9px;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: default; }
+  #status { margin: 0 0 14px; padding: 13px 15px; border-radius: 10px; font-weight: 550; overflow-wrap: anywhere; }
+  #status:empty { display: none; }
+  #status.ok { background: var(--ok-bg); }
+  #status.bad { background: var(--bad-bg); color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cash Tip Log</h1>
+  <div id="status" role="status" aria-live="polite"></div>
+  <form id="form" novalidate>
+    <div>
+      <label for="employee">Employee</label>
+      <input type="text" id="employee" maxlength="80" autocomplete="off" autocapitalize="words" aria-describedby="employee-err">
+      <p class="err" id="employee-err"></p>
+    </div>
+    <fieldset>
+      <legend>Cash in or out</legend>
+      <div class="seg">
+        <label><input type="radio" name="direction" value="out" checked> Out</label>
+        <label><input type="radio" name="direction" value="in"> In</label>
+      </div>
+    </fieldset>
+    <div>
+      <label for="amount">Amount</label>
+      <div class="money"><span aria-hidden="true">$</span>
+        <input type="text" id="amount" inputmode="decimal" autocomplete="off" maxlength="12" aria-describedby="amount-err"></div>
+      <p class="err" id="amount-err"></p>
+    </div>
+    <div>
+      <label for="manager">Manager</label>
+      <input type="text" id="manager" maxlength="80" autocomplete="off" autocapitalize="words" aria-describedby="manager-err">
+      <p class="err" id="manager-err"></p>
+    </div>
+    <div>
+      <label for="comments">Comments <span class="opt">(optional)</span></label>
+      <textarea id="comments" maxlength="500" rows="2"></textarea>
+    </div>
+    <div>
+      <label for="pin">Staff PIN</label>
+      <input type="password" id="pin" maxlength="40" autocomplete="off" aria-describedby="pin-err">
+      <p class="err" id="pin-err"></p>
+    </div>
+    <button type="submit" id="save">Save entry</button>
+  </form>
+</main>
+<script>
+// ▼▼▼ PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES ▼▼▼
+const SCRIPT_URL = "PASTE_URL_HERE";
+// ▲▲▲ It starts with https://script.google.com/ and ends with /exec ▲▲▲
+
+const $ = id => document.getElementById(id);
+const form = $("form"), statusBox = $("status"), saveBtn = $("save");
+let pending = null; // keeps one ID per unchanged entry, so a retry can't log it twice
+
+function show(kind, text) {
+  statusBox.className = kind;
+  statusBox.textContent = text;
+  if (text) statusBox.scrollIntoView({ block: "nearest" });
+}
+function setError(id, text) {
+  $(id + "-err").textContent = text;
+  $(id).setAttribute("aria-invalid", text ? "true" : "false");
+}
+function parseAmount(raw) {
+  const s = raw.trim().replace(/^\$\s*/, "");
+  if (!/^(\d+|\d{1,3}(,\d{3})+)?(\.\d{1,2})?$/.test(s) || !/\d/.test(s)) return NaN;
+  return Number(s.replace(/,/g, ""));
+}
+function newId() {
+  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+}
+
+if (!SCRIPT_URL.startsWith("https://script.google.com/")) {
+  show("bad", "This form isn't connected to the sheet yet. Add your web app URL to index.html.");
+  saveBtn.disabled = true;
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (saveBtn.disabled) return;
+  show("", "");
+  const entry = {
+    employee: $("employee").value.trim(),
+    direction: form.elements.direction.value,
+    amount: parseAmount($("amount").value),
+    manager: $("manager").value.trim(),
+    comments: $("comments").value.trim(),
+    pin: $("pin").value.trim()
+  };
+  const errors = {
+    employee: entry.employee ? "" : "Enter the employee's name.",
+    amount: entry.amount > 0 && entry.amount <= 10000 ? "" : "Enter an amount from 0.01 to 10,000, like 25.50.",
+    manager: entry.manager ? "" : "Enter the manager's name.",
+    pin: entry.pin ? "" : "Enter the staff PIN."
+  };
+  for (const id in errors) setError(id, errors[id]);
+  const firstBad = Object.keys(errors).find(id => errors[id]);
+  if (firstBad) { $(firstBad).focus(); return; }
+
+  const { pin, ...rest } = entry;
+  const signature = JSON.stringify(rest);
+  if (!pending || pending.signature !== signature) pending = { signature, id: newId() };
+
+  saveBtn.disabled = true;
+  saveBtn.textContent = "Saving…";
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 30000);
+  try {
+    // text/plain avoids a preflight request, which Apps Script can't answer
+    const response = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ ...entry, id: pending.id }),
+      signal: abort.signal
+    });
+    const result = await response.json();
+    if (result.ok) {
+      pending = null;
+      const dollars = entry.amount.toLocaleString("en-US", { style: "currency", currency: "USD" });
+      show("ok", `Saved: ${dollars} ${entry.direction}, ${entry.employee}.`);
+      for (const id of ["employee", "amount", "comments"]) $(id).value = "";
+      form.elements.direction.value = "out";
+      $("employee").focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    } else if (result.code === "pin") {
+      setError("pin", result.error);
+      $("pin").focus();
+    } else {
+      show("bad", "Not saved. " + (result.error || "Please try again."));
+    }
+  } catch (e) {
+    show("bad", "Couldn't confirm that this saved. Tap Save again without changing anything, and it won't be logged twice.");
+  } finally {
+    clearTimeout(timer);
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Save entry";
+  }
+});
+</script>
+</body>
+</html>
