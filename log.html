@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Tip Balances</title>
+<style>
+  :root {
+    --bg: #eef2ee; --card: #ffffff; --ink: #1c2b24; --muted: #56655d;
+    --line: #8a988f; --accent: #1f6b4a; --accent-ink: #ffffff;
+    --bad: #a3261b; --bad-bg: #fdecea; --ok-bg: #e2f3e9;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131a16; --card: #1c2520; --ink: #e9f0eb; --muted: #a5b5ab;
+      --line: #6b7b72; --accent: #7fd1a8; --accent-ink: #0d1f16;
+      --bad: #ffb0a6; --bad-bg: #3b1d1a; --ok-bg: #1a3628;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--ink);
+    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 1.75rem; line-height: 1.15; margin: 0 0 16px; letter-spacing: -0.02em; }
+  form { background: var(--card); border-radius: 14px; padding: 22px 20px; display: grid; gap: 18px; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  label, legend { display: block; font-weight: 600; font-size: 0.95rem; margin: 0 0 6px; padding: 0; }
+  .opt { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], textarea {
+    width: 100%; font: inherit; color: inherit; background: transparent;
+    border: 1.5px solid var(--line); border-radius: 9px; padding: 12px;
+  }
+  textarea { resize: vertical; min-height: 76px; }
+  #amount { font-size: 1.7rem; font-weight: 650; font-variant-numeric: tabular-nums; padding-left: 34px; }
+  .money { position: relative; }
+  .money span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 1.4rem; color: var(--muted); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg label {
+    margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 50px; border: 1.5px solid var(--line); border-radius: 9px; cursor: pointer;
+  }
+  .seg input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+  .seg label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  [aria-invalid=true] { border-color: var(--bad) !important; }
+  .err { color: var(--bad); font-size: 0.9rem; margin: 6px 0 0; }
+  .err:empty { display: none; }
+  button {
+    font: inherit; font-weight: 650; min-height: 54px; border: 0; border-radius: 9px;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: default; }
+  #status { margin: 0 0 14px; padding: 13px 15px; border-radius: 10px; font-weight: 550; overflow-wrap: anywhere; }
+  #status:empty { display: none; }
+  #status.ok { background: var(--ok-bg); }
+  #status.bad { background: var(--bad-bg); color: var(--bad); }
+</style>
+<style>
+  .bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 14px; flex-wrap: wrap; }
+  .bar h1 { margin: 0; }
+  .ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); min-height: 44px; padding: 0 16px; }
+  .link { background: none; border: 0; color: var(--accent); min-height: 44px; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+  .panel { background: var(--card); border-radius: 14px; padding: 18px; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  input[type=search] { width: 100%; font: inherit; color: inherit; background: transparent; border: 1.5px solid var(--line); border-radius: 9px; padding: 11px 12px; margin: 0 0 12px; }
+  .people { list-style: none; margin: 0; padding: 0; }
+  .people button {
+    width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; text-align: left;
+    background: transparent; color: inherit; border-radius: 0; min-height: 60px; padding: 10px 4px; font-weight: 400;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
+  }
+  .people li:last-child button { border-bottom: 0; }
+  .people .name { font-weight: 650; }
+  .people .bal { grid-row: span 2; align-self: center; font-weight: 650; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .neg { color: var(--bad); }
+  .grand { display: flex; justify-content: space-between; font-weight: 650; padding: 12px 4px 0; border-top: 2px solid var(--line); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .big { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0 14px; letter-spacing: -0.02em; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); vertical-align: top; }
+  th { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td .sub { display: block; color: var(--muted); font-size: 0.85rem; }
+  td .edit { min-height: 36px; padding: 0 12px; font-size: 0.9rem; }
+  dialog { border: 0; border-radius: 14px; padding: 0; width: min(440px, calc(100% - 24px)); background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+  dialog form { background: transparent; }
+  dialog h2 { margin: 0; font-size: 1.25rem; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .danger { background: transparent; color: var(--bad); border: 1.5px solid var(--bad); }
+  .stack { display: grid; gap: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <section id="lock" class="panel">
+    <h1>Tip Balances</h1>
+    <form id="lockForm" novalidate style="padding:0">
+      <div>
+        <label for="pin">Manager PIN</label>
+        <input type="password" id="pin" maxlength="40" autocomplete="off" aria-describedby="pin-err">
+        <p class="err" id="pin-err"></p>
+      </div>
+      <button type="submit" id="unlock">Open</button>
+    </form>
+  </section>
+
+  <section id="listView" hidden>
+    <div class="bar">
+      <h1>Tip Balances</h1>
+      <button type="button" class="ghost" id="refresh">Refresh</button>
+    </div>
+    <div class="panel">
+      <label for="search" class="visually-hidden" style="position:absolute;left:-9999px">Find an employee</label>
+      <input type="search" id="search" placeholder="Find an employee" autocomplete="off">
+      <ul class="people" id="people"></ul>
+      <div class="grand"><span>All employees</span><span id="grand"></span></div>
+      <p class="muted" id="updated"></p>
+    </div>
+  </section>
+
+  <section id="personView" hidden>
+    <button type="button" class="link" id="back">← All employees</button>
+    <div class="panel">
+      <h1 id="personName" style="margin:0"></h1>
+      <div class="muted">Balance (cash in minus cash out)</div>
+      <div class="big" id="personBal"></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Date</th><th class="num">In/Out</th><th class="num">Running total</th><th><span style="position:absolute;left:-9999px">Edit</span></th></tr></thead>
+          <tbody id="entries"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="editor" aria-labelledby="editTitle">
+  <form id="editForm" method="dialog" novalidate>
+    <div>
+      <h2 id="editTitle">Edit entry</h2>
+      <div class="muted" id="editWhen"></div>
+    </div>
+    <div>
+      <label for="e-employee">Employee</label>
+      <input type="text" id="e-employee" maxlength="80" autocomplete="off" aria-describedby="e-employee-err">
+      <p class="err" id="e-employee-err"></p>
+    </div>
+    <fieldset>
+      <legend>Cash in or out</legend>
+      <div class="seg">
+        <label><input type="radio" name="e-direction" value="out"> Out</label>
+        <label><input type="radio" name="e-direction" value="in"> In</label>
+      </div>
+    </fieldset>
+    <div>
+      <label for="e-amount">Amount</label>
+      <div class="money"><span aria-hidden="true">$</span>
+        <input type="text" id="e-amount" inputmode="decimal" autocomplete="off" maxlength="12" aria-describedby="e-amount-err" style="padding-left:34px;font-weight:650"></div>
+      <p class="err" id="e-amount-err"></p>
+    </div>
+    <div>
+      <label for="e-manager">Manager</label>
+      <input type="text" id="e-manager" maxlength="80" autocomplete="off" aria-describedby="e-manager-err">
+      <p class="err" id="e-manager-err"></p>
+    </div>
+    <div>
+      <label for="e-comments">Comments <span class="opt">(optional)</span></label>
+      <textarea id="e-comments" maxlength="500" rows="2"></textarea>
+    </div>
+    <p class="err" id="e-form-err" role="alert"></p>
+    <div class="stack">
+      <button type="submit" id="e-save" value="save">Save changes</button>
+      <div class="row">
+        <button type="button" class="ghost" id="e-cancel">Cancel</button>
+        <button type="button" class="danger" id="e-delete">Delete</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// ▼▼▼ PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES (the same one as index.html) ▼▼▼
+const SCRIPT_URL = "PASTE_URL_HERE";
+// ▲▲▲ It starts with https://script.google.com/ and ends with /exec ▲▲▲
+
+const $ = id => document.getElementById(id);
+const statusBox = $("status");
+let pin = "";          // kept only while this page is open
+let entries = [];      // every entry from the sheet
+let people = [];       // grouped by employee
+let current = null;    // the employee being viewed
+let editing = null;    // the entry being edited
+let busy = false;
+
+const money = n => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
+const signed = n => (n > 0 ? "+" : "") + money(n);
+const keyOf = name => name.trim().replace(/\s+/g, " ").toLowerCase();
+const dateText = e => e.time ? new Date(e.time).toLocaleString("en-US", { month: "numeric", day: "numeric", year: "2-digit", hour: "numeric", minute: "2-digit" }) : (e.timeText || "No date");
+
+function show(kind, text) {
+  statusBox.className = kind;
+  statusBox.textContent = text;
+  if (text) statusBox.scrollIntoView({ block: "nearest" });
+}
+function setError(id, text) {
+  $(id + "-err").textContent = text;
+  $(id).setAttribute("aria-invalid", text ? "true" : "false");
+}
+function parseAmount(raw) {
+  const s = raw.trim().replace(/^\$\s*/, "");
+  if (!/^(\d+|\d{1,3}(,\d{3})+)?(\.\d{1,2})?$/.test(s) || !/\d/.test(s)) return NaN;
+  return Number(s.replace(/,/g, ""));
+}
+
+async function call(body) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 45000);
+  try {
+    // text/plain avoids a preflight request, which Apps Script can't answer
+    const response = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ ...body, pin }),
+      signal: abort.signal
+    });
+    return await response.json();
+  } catch (e) {
+    return { ok: false, network: true, error: "Couldn't reach the sheet. Check the connection and try again." };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function group() {
+  const map = new Map();
+  for (const e of entries) {
+    const key = keyOf(e.employee) || "(no name)";
+    if (!map.has(key)) map.set(key, { key, names: {}, entries: [], balance: 0, unreadable: 0 });
+    const p = map.get(key);
+    const label = e.employee.trim().replace(/\s+/g, " ") || "(no name)";
+    p.names[label] = (p.names[label] || 0) + 1;
+    p.entries.push(e);
+    if (e.amount === null) p.unreadable++; else p.balance += e.amount;
+  }
+  people = [...map.values()].map(p => {
+    const caps = s => (s.match(/[A-Z]/g) || []).length;
+    p.name = Object.entries(p.names).sort((a, b) => b[1] - a[1] || caps(b[0]) - caps(a[0]))[0][0]; // the most-used spelling
+    p.balance = Math.round(p.balance * 100) / 100;
+    p.entries.sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity) || a.row - b.row);
+    let run = 0;
+    for (const e of p.entries) { if (e.amount !== null) run += e.amount; e.running = Math.round(run * 100) / 100; }
+    p.last = Math.max(0, ...p.entries.map(e => e.time || 0));
+    return p;
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function renderList() {
+  const q = keyOf($("search").value);
+  const list = $("people");
+  list.replaceChildren();
+  const shown = people.filter(p => !q || p.key.includes(q));
+  for (const p of shown) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    const name = Object.assign(document.createElement("span"), { className: "name", textContent: p.name });
+    const bal = Object.assign(document.createElement("span"), { className: "bal" + (p.balance < 0 ? " neg" : ""), textContent: money(p.balance) });
+    const meta = Object.assign(document.createElement("span"), { className: "muted",
+      textContent: `${p.entries.length} ${p.entries.length === 1 ? "entry" : "entries"}` + (p.last ? ` · last ${new Date(p.last).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "") + (p.unreadable ? ` · ${p.unreadable} without an amount` : "") });
+    b.append(name, bal, meta);
+    b.addEventListener("click", () => openPerson(p.key));
+    li.append(b);
+    list.append(li);
+  }
+  if (!shown.length) list.append(Object.assign(document.createElement("li"), { className: "muted", textContent: people.length ? "No employee matches that search." : "The log has no entries yet." }));
+  const grand = Math.round(people.reduce((s, p) => s + p.balance, 0) * 100) / 100;
+  $("grand").textContent = money(grand);
+  $("grand").className = grand < 0 ? "neg" : "";
+}
+
+function renderPerson() {
+  const p = people.find(x => x.key === current);
+  if (!p) { showList(); return; }
+  $("personName").textContent = p.name;
+  $("personBal").textContent = money(p.balance);
+  $("personBal").className = "big" + (p.balance < 0 ? " neg" : "");
+  const tbody = $("entries");
+  tbody.replaceChildren();
+  for (const e of [...p.entries].reverse()) { // newest first
+    const tr = document.createElement("tr");
+    const d = document.createElement("td");
+    d.textContent = dateText(e);
+    const sub = [e.manager && "by " + e.manager, e.comments].filter(Boolean).join(" · ");
+    if (sub) d.append(Object.assign(document.createElement("span"), { className: "sub", textContent: sub }));
+    const amt = document.createElement("td");
+    amt.className = "num" + (e.amount < 0 ? " neg" : "");
+    amt.textContent = e.amount === null ? "No amount" : signed(e.amount);
+    const run = Object.assign(document.createElement("td"), { className: "num", textContent: money(e.running) });
+    const act = document.createElement("td");
+    const btn = Object.assign(document.createElement("button"), { type: "button", className: "ghost edit", textContent: "Edit" });
+    btn.setAttribute("aria-label", `Edit ${dateText(e)} entry`);
+    btn.addEventListener("click", () => openEditor(e));
+    act.append(btn);
+    tr.append(d, amt, run, act);
+    tbody.append(tr);
+  }
+}
+
+function showList() {
+  current = null;
+  $("personView").hidden = true;
+  $("listView").hidden = false;
+  renderList();
+}
+function openPerson(key) {
+  current = key;
+  renderPerson();
+  $("listView").hidden = true;
+  $("personView").hidden = false;
+  window.scrollTo(0, 0);
+  $("back").focus({ preventScroll: true });
+}
+
+async function load(quiet) {
+  const result = await call({ action: "list" });
+  if (!result.ok) return result;
+  entries = result.entries;
+  group();
+  $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  if (current) renderPerson(); else renderList();
+  if (!quiet) show("", "");
+  return result;
+}
+
+// Unlock
+if (!SCRIPT_URL.startsWith("https://script.google.com/")) {
+  show("bad", "This page isn't connected to the sheet yet. Add your web app URL to log.html.");
+  $("unlock").disabled = true;
+}
+$("lockForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (busy) return;
+  pin = $("pin").value.trim();
+  if (!pin) { setError("pin", "Enter the manager PIN."); $("pin").focus(); return; }
+  setError("pin", "");
+  busy = true; $("unlock").disabled = true; $("unlock").textContent = "Opening…";
+  const result = await load();
+  busy = false; $("unlock").disabled = false; $("unlock").textContent = "Open";
+  if (result.ok) {
+    $("pin").value = "";
+    $("lock").hidden = true;
+    showList();
+  } else if (result.code === "pin") {
+    setError("pin", result.error); $("pin").focus();
+  } else {
+    show("bad", result.error || "Something went wrong. Please try again.");
+  }
+});
+
+$("search").addEventListener("input", renderList);
+$("back").addEventListener("click", () => { showList(); });
+$("refresh").addEventListener("click", async () => {
+  if (busy) return;
+  busy = true; $("refresh").disabled = true; $("refresh").textContent = "Refreshing…";
+  const r = await load();
+  busy = false; $("refresh").disabled = false; $("refresh").textContent = "Refresh";
+  if (!r.ok) show("bad", r.error);
+});
+
+// Editing
+const dlg = $("editor");
+function openEditor(e) {
+  editing = e;
+  $("editWhen").textContent = dateText(e);
+  $("e-employee").value = e.employee;
+  $("e-amount").value = e.amount === null ? "" : Math.abs(e.amount).toFixed(2);
+  document.querySelector(`input[name=e-direction][value=${e.amount < 0 ? "out" : "in"}]`).checked = true;
+  $("e-manager").value = e.manager;
+  $("e-comments").value = e.comments;
+  for (const id of ["e-employee", "e-amount", "e-manager"]) setError(id, "");
+  $("e-form-err").textContent = "";
+  $("e-delete").textContent = "Delete";
+  delete $("e-delete").dataset.confirm;
+  dlg.showModal();
+}
+function closeEditor() { dlg.close(); editing = null; }
+$("e-cancel").addEventListener("click", closeEditor);
+
+function setDialogBusy(on, label) {
+  busy = on;
+  for (const id of ["e-save", "e-cancel", "e-delete"]) $(id).disabled = on;
+  if (label) $(on ? label.id : label.id).textContent = on ? label.busy : label.idle;
+}
+
+async function finishChange(result, doneText) {
+  if (result.ok) {
+    const back = current;
+    closeEditor();
+    const r = await load(true);
+    show(r.ok ? "ok" : "bad", r.ok ? doneText : "Saved, but couldn't refresh. Tap Refresh.");
+    if (back && !people.some(p => p.key === back)) showList(); // the name changed or the last entry was deleted
+  } else if (result.code === "pin") {
+    closeEditor();
+    show("bad", result.error);
+  } else {
+    $("e-form-err").textContent = result.error || "Not saved. Please try again.";
+    if (result.code === "stale") {
+      $("e-form-err").textContent += " Nothing was changed.";
+      load(true);
+    }
+  }
+}
+
+$("editForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (busy || !editing) return;
+  $("e-form-err").textContent = "";
+  const employee = $("e-employee").value.trim();
+  const amount = parseAmount($("e-amount").value);
+  const manager = $("e-manager").value.trim();
+  const errors = {
+    "e-employee": employee ? "" : "Enter the employee's name.",
+    "e-amount": amount > 0 && amount <= 10000 ? "" : "Enter an amount from 0.01 to 10,000, like 25.50.",
+    "e-manager": manager ? "" : "Enter the manager's name."
+  };
+  for (const id in errors) setError(id, errors[id]);
+  const firstBad = Object.keys(errors).find(id => errors[id]);
+  if (firstBad) { $(firstBad).focus(); return; }
+  const direction = document.querySelector("input[name=e-direction]:checked").value;
+  setDialogBusy(true, { id: "e-save", busy: "Saving…", idle: "Save changes" });
+  const result = await call({ action: "update", row: editing.row, fp: editing.fp, employee, amount, direction, manager, comments: $("e-comments").value.trim() });
+  setDialogBusy(false, { id: "e-save", busy: "Saving…", idle: "Save changes" });
+  await finishChange(result, "Entry updated.");
+});
+
+$("e-delete").addEventListener("click", async () => {
+  if (busy || !editing) return;
+  const btn = $("e-delete");
+  if (!btn.dataset.confirm) { // ask once before deleting
+    btn.dataset.confirm = "1";
+    btn.textContent = "Tap again to delete";
+    return;
+  }
+  setDialogBusy(true, { id: "e-delete", busy: "Deleting…", idle: "Delete" });
+  const result = await call({ action: "delete", row: editing.row, fp: editing.fp });
+  setDialogBusy(false, { id: "e-delete", busy: "Deleting…", idle: "Delete" });
+  await finishChange(result, "Entry deleted.");
+});
+</script>
+</body>
+</html>
